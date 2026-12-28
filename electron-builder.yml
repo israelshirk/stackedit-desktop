@@ -1,0 +1,45 @@
+appId: io.github.israelshirk.stackedit-desktop
+productName: StackEdit Desktop
+copyright: StackEdit © Dock5 Software Ltd. Desktop wrapper © Sanjay Sunil.
+directories:
+  output: dist/app
+# Everything the page needs is bundled in dist/renderer, no node_modules are shipped
+files:
+  - package.json
+  - src/main/**
+  - src/preload/**
+  - dist/renderer/**
+  - '!**/node_modules/**'
+extraResources:
+  - { from: LICENSE, to: licenses/stackedit-desktop.txt }
+  - { from: vendor/stackedit/LICENSE, to: licenses/stackedit.txt }
+  - { from: dist/third-party-licenses.txt, to: licenses/third-party.txt }
+asar: true
+npmRebuild: false
+afterPack: scripts/after-pack.cjs
+publish: null
+electronLanguages: [en]
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+mac:
+  target:
+    - { target: zip, arch: arm64 }
+  icon: build/icon.png
+  category: public.app-category.productivity
+  darkModeSupport: true
+  # Ad-hoc signature: fine for a locally built app. Use a Developer ID to distribute it.
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  extendInfo:
+    NSQuitAlwaysKeepsWindows: false
+fileAssociations:
+  - ext: [md, markdown]
+    name: Markdown document
+    role: Viewer
+    rank: Alternate

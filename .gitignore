@@ -82,7 +82,7 @@ out
 
 # Nuxt.js build / generate output
 .nuxt
-dist
+dist/
 
 # Gatsby files
 .cache/
@@ -117,3 +117,6 @@ dist
 
 # Electron App
 electron-app
+
+# macOS
+.DS_Store
