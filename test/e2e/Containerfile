@@ -1,0 +1,10 @@
+# Runs the end-to-end tests on a virtual display, away from the desktop.
+FROM registry.fedoraproject.org/fedora:latest
+RUN dnf install -y --setopt=install_weak_deps=False nodejs npm xorg-x11-server-Xvfb unzip \
+    gtk3 nss alsa-lib mesa-libgbm libXScrnSaver libXtst at-spi2-atk cups-libs procps-ng \
+  && dnf clean all && useradd -m tester
+USER tester
+WORKDIR /home/tester/app
+ARG ELECTRON PLAYWRIGHT
+RUN npm init -y >/dev/null && npm install --no-audit --no-fund electron@$ELECTRON playwright-core@$PLAYWRIGHT \
+  && node node_modules/electron/install.js
