@@ -18,12 +18,10 @@ export default {
   getters: {
     workspacesById: (state, getters, rootState, rootGetters) => {
       const workspacesById = {};
-      const mainWorkspaceToken = rootGetters['workspace/mainWorkspaceToken'];
       Object.entries(rootGetters['data/workspaces']).forEach(([id, workspace]) => {
         const sanitizedWorkspace = {
           id,
-          providerId: 'googleDriveAppData',
-          sub: mainWorkspaceToken && mainWorkspaceToken.sub,
+          providerId: 'local',
           ...workspace,
         };
         // Filter workspaces that don't have a provider
@@ -42,51 +40,11 @@ export default {
     mainWorkspace: (state, { workspacesById }) => workspacesById.main,
     currentWorkspace: ({ currentWorkspaceId }, { workspacesById, mainWorkspace }) =>
       workspacesById[currentWorkspaceId] || mainWorkspace,
-    currentWorkspaceIsGit: (state, { currentWorkspace }) =>
-      currentWorkspace.providerId === 'githubWorkspace'
-      || currentWorkspace.providerId === 'gitlabWorkspace',
-    currentWorkspaceHasUniquePaths: (state, { currentWorkspace }) =>
-      currentWorkspace.providerId === 'githubWorkspace'
-      || currentWorkspace.providerId === 'gitlabWorkspace',
+    // Kept for the shared helpers, only git providers used to enforce this
+    currentWorkspaceIsGit: () => false,
+    currentWorkspaceHasUniquePaths: () => false,
     lastSyncActivityKey: (state, { currentWorkspace }) => `${currentWorkspace.id}/lastSyncActivity`,
     lastFocusKey: (state, { currentWorkspace }) => `${currentWorkspace.id}/lastWindowFocus`,
-    mainWorkspaceToken: (state, getters, rootState, rootGetters) =>
-      utils.someResult(Object.values(rootGetters['data/googleTokensBySub']), (token) => {
-        if (token.isLogin) {
-          return token;
-        }
-        return null;
-      }),
-    syncToken: (state, { currentWorkspace, mainWorkspaceToken }, rootState, rootGetters) => {
-      switch (currentWorkspace.providerId) {
-        case 'googleDriveWorkspace':
-          return rootGetters['data/googleTokensBySub'][currentWorkspace.sub];
-        case 'githubWorkspace':
-          return rootGetters['data/githubTokensBySub'][currentWorkspace.sub];
-        case 'gitlabWorkspace':
-          return rootGetters['data/gitlabTokensBySub'][currentWorkspace.sub];
-        case 'couchdbWorkspace':
-          return rootGetters['data/couchdbTokensBySub'][currentWorkspace.id];
-        default:
-          return mainWorkspaceToken;
-      }
-    },
-    loginType: (state, { currentWorkspace }) => {
-      switch (currentWorkspace.providerId) {
-        case 'googleDriveWorkspace':
-        default:
-          return 'google';
-        case 'githubWorkspace':
-          return 'github';
-        case 'gitlabWorkspace':
-          return 'gitlab';
-      }
-    },
-    loginToken: (state, { loginType, currentWorkspace }, rootState, rootGetters) => {
-      const tokensBySub = rootGetters['data/tokensByType'][loginType];
-      return tokensBySub && tokensBySub[currentWorkspace.sub];
-    },
-    sponsorToken: (state, { mainWorkspaceToken }) => mainWorkspaceToken,
   },
   actions: {
     removeWorkspace: ({ commit, rootGetters }, id) => {

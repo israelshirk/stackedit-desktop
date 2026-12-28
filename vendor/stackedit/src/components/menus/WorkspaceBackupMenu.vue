@@ -22,6 +22,7 @@ import MenuEntry from './common/MenuEntry';
 import store from '../../store';
 import backupSvc from '../../services/backupSvc';
 import localDbSvc from '../../services/localDbSvc';
+import readTextFile from '../../services/readTextFile';
 
 export default {
   components: {
@@ -31,26 +32,34 @@ export default {
     workspaceId: () => store.getters['workspace/currentWorkspace'].id,
   },
   methods: {
-    onImportBackup(evt) {
+    async onImportBackup(evt) {
       const file = evt.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const text = e.target.result;
-          if (text.match(/\uFFFD/)) {
-            store.dispatch('notification/error', 'File is not readable.');
-          } else {
-            backupSvc.importBackup(text);
-          }
-        };
-        const blob = file.slice(0, 10000000);
-        reader.readAsText(blob);
+      evt.target.value = ''; // Allow the same file to be picked again
+      const text = file && await readTextFile(file);
+      if (text === undefined) {
+        return;
+      }
+      try {
+        await backupSvc.importBackup(text);
+        store.dispatch('notification/info', 'Workspace backup was imported.');
+      } catch (e) {
+        store.dispatch('notification/error', 'File is not a valid workspace backup.');
       }
     },
-    exportWorkspace() {
+    async exportWorkspace() {
+      try {
+        // The backup is made from the DB, write the last changes first
+        await localDbSvc.sync();
+      } catch (err) {
+        store.dispatch('notification/error', err);
+        return;
+      }
       const allItemsById = {};
       localDbSvc.getWorkspaceItems(this.workspaceId, (item) => {
-        allItemsById[item.id] = item;
+        // Items without a hash are the markers of deleted ones
+        if (item.hash) {
+          allItemsById[item.id] = item;
+        }
       }, () => {
         const backup = JSON.stringify(allItemsById);
         const blob = new Blob([backup], {

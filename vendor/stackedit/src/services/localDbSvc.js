@@ -7,7 +7,6 @@ import constants from '../data/constants';
 const deleteMarkerMaxAge = 1000;
 const dbVersion = 1;
 const dbStoreName = 'objects';
-const { silent } = utils.queryParams;
 const resetApp = localStorage.getItem('resetStackEdit');
 if (resetApp) {
   localStorage.removeItem('resetStackEdit');
@@ -24,7 +23,7 @@ class Connection {
     const request = indexedDB.open(this.dbName, dbVersion);
 
     request.onerror = () => {
-      throw new Error("Can't connect to IndexedDB.");
+      this.getTxCbs.splice(0).forEach(({ onError }) => onError(request.error));
     };
 
     request.onsuccess = (event) => {
@@ -69,7 +68,8 @@ class Connection {
 
     // Open transaction in read/write will prevent conflict with other tabs
     const tx = this.db.transaction(this.db.objectStoreNames, 'readwrite');
-    tx.onerror = onError;
+    // Failing to commit, on a full disk for instance, only fires `abort`
+    tx.onabort = () => onError(tx.error);
 
     return onTx(tx);
   }
@@ -127,12 +127,16 @@ const localDbSvc = {
    * Return a promise that will be resolved once the synchronization between the store and the
    * localDb will be finished. Effectively, open a transaction, then read and apply all changes
    * from the DB since the previous transaction, then write all the changes from the store.
+   * The promise is resolved when the changes are committed.
    */
   async sync() {
     return new Promise((resolve, reject) => {
+      const { lastTx: initialTx } = this;
+      const written = [];
       // Create the DB transaction
       this.connection.createTx((tx) => {
         const { lastTx } = this;
+        tx.oncomplete = () => resolve();
 
         // Look for DB changes and apply them to the store
         this.readAll(tx, (storeItemMap) => {
@@ -142,13 +146,24 @@ const localDbSvc = {
           }
 
           // Persist all the store changes into the DB
-          this.writeAll(storeItemMap, tx);
+          this.writeAll(storeItemMap, tx, written);
           // Sync the localStorage
           this.syncLocalStorage();
-          // Done
-          resolve();
         });
-      }, () => reject(new Error('Local DB access error.')));
+      }, (err) => {
+        // Nothing was written: forget about it so that the next sync tries again
+        written.reverse().forEach(({ type, id, hash, previousHash }) => {
+          if (this.hashMap[type][id] === hash) {
+            if (previousHash === undefined) {
+              delete this.hashMap[type][id];
+            } else {
+              this.hashMap[type][id] = previousHash;
+            }
+          }
+        });
+        this.lastTx = Math.min(this.lastTx, initialTx);
+        reject(new Error(`Changes could not be saved on this Mac${err && err.message ? `: ${err.message}` : '.'}`));
+      });
     });
   },
 
@@ -195,13 +210,9 @@ const localDbSvc = {
   },
 
   /**
-   * Write all changes from the store since previous transaction.
+   * Write all changes from the store since previous transaction. Changes are added to `written`.
    */
-  writeAll(storeItemMap, tx) {
-    if (silent) {
-      // Skip writing to DB in silent mode
-      return;
-    }
+  writeAll(storeItemMap, tx, written) {
     const dbStore = tx.objectStore(dbStoreName);
     const incrementedTx = this.lastTx + 1;
 
@@ -227,6 +238,7 @@ const localDbSvc = {
           type,
           tx: incrementedTx,
         });
+        written.push({ type, id, previousHash: this.hashMap[type][id] });
         delete this.hashMap[type][id];
         this.lastTx = incrementedTx;
       }));
@@ -241,6 +253,12 @@ const localDbSvc = {
           tx: incrementedTx,
         };
         dbStore.put(item);
+        written.push({
+          type: item.type,
+          id: item.id,
+          hash: item.hash,
+          previousHash: this.hashMap[item.type][item.id],
+        });
         this.hashMap[item.type][item.id] = item.hash;
         this.lastTx = incrementedTx;
       }
@@ -315,7 +333,8 @@ const localDbSvc = {
     Object.keys(contentTypes).forEach((type) => {
       store.getters[`${type}/items`].forEach((item) => {
         const [fileId] = item.id.split('/');
-        if (!lastOpenedFileIdSet.has(fileId)) {
+        // Keep what was changed while the transaction was being committed
+        if (!lastOpenedFileIdSet.has(fileId) && this.hashMap[type][item.id] === item.hash) {
           // Remove item from the store
           store.commit(`${type}/deleteItem`, item.id);
         }
@@ -364,9 +383,7 @@ const localDbSvc = {
     }
 
     // If app was last opened 7 days ago and synchronization is off
-    if (!store.getters['workspace/syncToken'] &&
-      (store.state.workspace.lastFocus + constants.cleanTrashAfter < Date.now())
-    ) {
+    if (store.state.workspace.lastFocus + constants.cleanTrashAfter < Date.now()) {
       // Clean files
       store.getters['file/items']
         .filter(file => file.parentId === 'trash') // If file is in the trash
@@ -374,7 +391,8 @@ const localDbSvc = {
     }
 
     // Sync local DB periodically
-    utils.setInterval(() => localDbSvc.sync(), 1000);
+    utils.setInterval(() => localDbSvc.sync()
+      .catch(err => store.dispatch('notification/error', err)), 1000);
 
     // watch current file changing
     store.watch(
@@ -431,6 +449,7 @@ const localDbSvc = {
 
   getWorkspaceItems(workspaceId, onItem, onFinish = () => {}) {
     const connection = new Connection(workspaceId);
+    const onError = err => store.dispatch('notification/error', err || 'Local DB access error.');
     connection.createTx((tx) => {
       const dbStore = tx.objectStore(dbStoreName);
       const index = dbStore.index('tx');
@@ -444,7 +463,7 @@ const localDbSvc = {
           onFinish();
         }
       };
-    });
+    }, onError);
 
     // Return a cancel function
     return () => connection.db.close();

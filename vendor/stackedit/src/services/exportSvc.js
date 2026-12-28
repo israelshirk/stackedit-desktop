@@ -1,11 +1,23 @@
 import FileSaver from 'file-saver';
-import TemplateWorker from 'worker-loader!./templateWorker.js'; // eslint-disable-line
+import TemplateWorker from './templateWorker?worker';
 import localDbSvc from './localDbSvc';
 import markdownConversionSvc from './markdownConversionSvc';
 import extensionSvc from './extensionSvc';
 import utils from './utils';
 import store from '../store';
 import htmlSanitizer from '../libs/htmlSanitizer';
+import localizeHtml from '../libs/localizeHtml';
+
+// The styled templates reference this stylesheet. It is always inlined so that neither
+// the PDF renderer nor the recipient of an HTML export has to fetch it.
+const styleLinkRegexp = /<link\b[^>]*\bhref=["']https:\/\/stackedit\.io\/style\.css["'][^>]*>/g;
+const inlineStyles = async (html) => {
+  if (!html.match(styleLinkRegexp)) {
+    return html;
+  }
+  const { default: css } = await import('virtual:export-css');
+  return html.replace(styleLinkRegexp, () => `<style>\n${css}\n</style>`);
+};
 
 function groupHeadings(headings, level = 1) {
   const result = [];
@@ -34,10 +46,6 @@ function groupHeadings(headings, level = 1) {
   return result;
 }
 
-const containerElt = document.createElement('div');
-containerElt.className = 'hidden-rendering-container';
-document.body.appendChild(containerElt);
-
 export default {
   /**
    * Apply the template to the file content
@@ -54,8 +62,13 @@ export default {
     const parsingCtx = markdownConversionSvc.parseSections(converter, content.text);
     const conversionCtx = markdownConversionSvc.convert(parsingCtx);
     const html = conversionCtx.htmlSectionList.map(htmlSanitizer.sanitizeHtml).join('');
+    // Rendering is asynchronous, a dedicated container prevents exports from overlapping
+    const containerElt = document.createElement('div');
+    containerElt.className = 'hidden-rendering-container';
+    document.body.appendChild(containerElt);
     containerElt.innerHTML = html;
-    extensionSvc.sectionPreview(containerElt, options);
+    await extensionSvc.sectionPreview(containerElt, options);
+    localizeHtml(containerElt);
 
     // Unwrap tables
     containerElt.querySelectorAll('.table-wrapper').cl_each((wrapperElt) => {
@@ -86,11 +99,11 @@ export default {
         },
       }],
     };
-    containerElt.innerHTML = '';
+    document.body.removeChild(containerElt);
 
     // Run template conversion in a Worker to prevent attacks from helpers
     const worker = new TemplateWorker();
-    return new Promise((resolve, reject) => {
+    const result = await new Promise((resolve, reject) => {
       const timeoutId = setTimeout(() => {
         worker.terminate();
         reject(new Error('Template generation timeout.'));
@@ -99,15 +112,20 @@ export default {
         clearTimeout(timeoutId);
         worker.terminate();
         // e.data can contain unsafe data if helpers attempts to call postMessage
-        const [err, result] = e.data;
+        const [err, output] = e.data;
         if (err) {
           reject(new Error(`${err}`));
         } else {
-          resolve(`${result}`);
+          resolve(`${output}`);
         }
       });
+      worker.onerror = (e) => {
+        clearTimeout(timeoutId);
+        reject(new Error(e.message || 'Template generation failed.'));
+      };
       worker.postMessage([template.value, view, template.helpers]);
     });
+    return inlineStyles(result);
   },
 
   /**

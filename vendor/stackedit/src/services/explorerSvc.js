@@ -1,6 +1,5 @@
 import store from '../store';
 import workspaceSvc from './workspaceSvc';
-import badgeSvc from './badgeSvc';
 
 export default {
   newItem(isFolder = false) {
@@ -77,21 +76,19 @@ export default {
           store.commit('folder/deleteItem', folderNode.item.id);
         };
         recursiveDelete(selectedNode);
-        badgeSvc.addBadge('removeFolder');
       } else {
         deleteFile(selectedNode.item.id);
-        badgeSvc.addBadge('removeFile');
       }
       if (doClose) {
         // Close the current file by opening the last opened, not deleted one
-        store.getters['data/lastOpenedIds'].some((id) => {
-          const file = store.state.file.itemsById[id];
-          if (file.parentId === 'trash') {
-            return false;
-          }
-          store.commit('file/setCurrentId', id);
-          return true;
-        });
+        const isOpenable = file => file && file.parentId !== 'trash';
+        const nextFile = store.getters['data/lastOpenedIds']
+          .map(id => store.state.file.itemsById[id])
+          .find(isOpenable)
+          || store.getters['file/items'].find(isOpenable)
+          // Do not leave a file of the trash opened, it will be purged
+          || await workspaceSvc.createFile({}, true);
+        store.commit('file/setCurrentId', nextFile.id);
       }
     }
   },

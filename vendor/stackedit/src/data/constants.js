@@ -3,7 +3,6 @@ const origin = `${window.location.protocol}//${window.location.host}`;
 export default {
   cleanTrashAfter: 7 * 24 * 60 * 60 * 1000, // 7 days
   origin,
-  oauth2RedirectUri: `${origin}/oauth2/callback`,
   types: [
     'contentState',
     'syncedContent',
@@ -18,10 +17,9 @@ export default {
     'workspaces',
     'settings',
     'layoutSettings',
-    'tokens',
-    'badgeCreations',
-    'serverConf',
   ],
-  textMaxLength: 250000,
+  // Upstream truncates silently at 250000. Imports and pictures above this limit are refused
+  // instead, and typing is not limited.
+  textMaxLength: 5000000,
   defaultName: 'Untitled',
 };

@@ -1,6 +1,6 @@
 <template>
   <div class="preview">
-    <div class="preview__inner-1" @click="onClick" @scroll="onScroll">
+    <div class="preview__inner-1" @scroll="onScroll">
       <div class="preview__inner-2" :style="{padding: styles.previewPadding}">
       </div>
       <div class="gutter" :style="{left: styles.previewGutterLeft + 'px'}">
@@ -23,8 +23,6 @@ import CommentList from './gutters/CommentList';
 import PreviewNewDiscussionButton from './gutters/PreviewNewDiscussionButton';
 import store from '../store';
 
-const appUri = `${window.location.protocol}//${window.location.host}`;
-
 export default {
   components: {
     CommentList,
@@ -45,19 +43,6 @@ export default {
     ...mapActions('data', [
       'toggleEditor',
     ]),
-    onClick(evt) {
-      let elt = evt.target;
-      while (elt !== this.$el) {
-        if (elt.href && elt.href.match(/^https?:\/\//)
-          && (!elt.hash || elt.href.slice(0, appUri.length) !== appUri)) {
-          evt.preventDefault();
-          const wnd = window.open(elt.href, '_blank');
-          wnd.focus();
-          return;
-        }
-        elt = elt.parentNode;
-      }
-    },
     onScroll(evt) {
       this.previewTop = evt.target.scrollTop < 10;
     },

@@ -1,7 +1,7 @@
 import Mousetrap from 'mousetrap';
 import store from '../../store';
 import editorSvc from '../../services/editorSvc';
-import syncSvc from '../../services/syncSvc';
+import localDbSvc from '../../services/localDbSvc';
 
 // Skip shortcuts if modal is open or editor is hidden
 Mousetrap.prototype.stopCallback = () => store.getters['modal/config'] || !store.getters['content/isCurrentEditable'];
@@ -33,10 +33,10 @@ const methods = {
   clist: pagedownHandler('clist'),
   heading: pagedownHandler('heading'),
   hr: pagedownHandler('hr'),
-  sync() {
-    if (syncSvc.isSyncPossible()) {
-      syncSvc.requestSync();
-    }
+  save() {
+    // Files are saved continuously, this only makes it immediate
+    localDbSvc.sync()
+      .catch(err => store.dispatch('notification/error', err));
     return true;
   },
   find: findReplaceOpener('find'),

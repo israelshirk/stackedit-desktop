@@ -53,11 +53,10 @@
 <script>
 import { mapGetters } from 'vuex';
 import utils from '../../services/utils';
-import badgeSvc from '../../services/badgeSvc';
 import ModalInner from './common/ModalInner';
 import CodeEditor from '../CodeEditor';
 import emptyTemplateValue from '../../data/empties/emptyTemplateValue.html';
-import emptyTemplateHelpers from '!raw-loader!../../data/empties/emptyTemplateHelpers.js'; // eslint-disable-line
+import emptyTemplateHelpers from '../../data/empties/emptyTemplateHelpers.js?raw';
 import store from '../../store';
 
 const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
@@ -165,10 +164,8 @@ export default {
         .filter(id => !newTemplateIds.includes(id))
         .length;
       if (createdCount) {
-        badgeSvc.addBadge('addTemplate');
       }
       if (removedCount) {
-        badgeSvc.addBadge('removeTemplate');
       }
       this.config.resolve({
         templates: this.templates,

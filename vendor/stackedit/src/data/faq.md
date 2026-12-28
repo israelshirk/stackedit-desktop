@@ -1,9 +1,11 @@
 **Where is my data stored?**
 
-If your workspace is not synced, your files are stored inside your browser and nowhere else.
+Your files are stored in a local database on this Mac, in the application support folder of your user account, and nowhere else. This build contains no synchronization, publishing, account or telemetry code, and the application blocks every network request.
 
-We recommend syncing your workspace to make sure files won't be lost in case your browser data is cleared. Self-hosted CouchDB or GitLab backends are well suited for privacy.
+**Is my data encrypted?**
 
-**Can StackEdit access my data without telling me?**
+The local database relies on the encryption of your disk. Keep **FileVault** turned on, and lock your session when you are away.
 
-StackEdit is a browser-based application. The access tokens issued by Google, Dropbox, GitHub... are stored in your browser and are not sent to any kind of backend or 3^rd^ party so your data won't be accessed by anyone.
+**How do I back up my files?**
+
+Use **Workspace backup** in the menu. The backup file, like every exported file, is a regular unencrypted file: store it accordingly.

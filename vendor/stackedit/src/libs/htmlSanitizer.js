@@ -1,5 +1,6 @@
-const aHrefSanitizationWhitelist = /^\s*(https?|ftp|mailto|tel|file):/;
-const imgSrcSanitizationWhitelist = /^\s*((https?|ftp|file|blob):|data:image\/)/;
+// `stackedit:` is the origin of the desktop build, ie what `#anchor` links resolve to
+const aHrefSanitizationWhitelist = /^\s*(https?|mailto|tel|stackedit):/;
+const imgSrcSanitizationWhitelist = /^\s*((https?|blob):|data:image\/)/;
 
 const urlParsingNode = window.document.createElement('a');
 

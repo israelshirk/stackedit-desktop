@@ -88,9 +88,9 @@ export default {
     }
   },
   sanitizeText(text) {
-    const result = `${text || ''}`.slice(0, constants.textMaxLength);
+    // Never truncated: that would silently drop the end of a document being edited.
     // last char must be a `\n`.
-    return `${result}\n`.replace(/\n\n$/, '\n');
+    return `${text || ''}\n`.replace(/\n\n$/, '\n');
   },
   sanitizeName(name) {
     return `${name || ''}`

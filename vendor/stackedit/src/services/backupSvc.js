@@ -1,5 +1,6 @@
 import workspaceSvc from './workspaceSvc';
 import utils from './utils';
+import store from '../store';
 
 export default {
   async importBackup(jsonValue) {
@@ -27,6 +28,8 @@ export default {
           } else if (type === 'content') {
             textMap[v4Id] = value;
           }
+        } else if ((value.type === 'folder' || value.type === 'file') && !value.name) {
+          // Marker of a deleted item, in backups made by StackEdit
         } else if (value.type === 'folder') {
           // StackEdit v5 folder
           folderIdMap[id] = utils.uid();
@@ -45,6 +48,11 @@ export default {
             discussionsMap[fileId] = value.discussions;
             commentsMap[fileId] = value.comments;
           }
+        } else if (value.type === 'data' && value.id === 'templates') {
+          store.dispatch('data/setTemplatesById', {
+            ...value.data,
+            ...store.getters['data/templatesById'],
+          });
         }
       }
     });

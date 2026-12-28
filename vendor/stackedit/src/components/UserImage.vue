@@ -1,21 +1,16 @@
 <template>
-  <div class="user-image" :style="{backgroundImage: url}">
+  <div class="user-image">
   </div>
 </template>
 
 <script>
 import userSvc from '../services/userSvc';
-import store from '../store';
 
 export default {
   props: ['userId'],
   computed: {
     sanitizedUserId() {
       return userSvc.sanitizeUserId(this.userId);
-    },
-    url() {
-      const userInfo = store.state.userInfo.itemsById[this.sanitizedUserId];
-      return userInfo && userInfo.imageUrl && `url('${userInfo.imageUrl}')`;
     },
   },
   watch: {

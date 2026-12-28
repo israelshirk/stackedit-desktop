@@ -35,16 +35,15 @@ const constants = {
 function computeStyles(state, getters, layoutSettings = getters['data/layoutSettings'], styles = {
   showNavigationBar: layoutSettings.showNavigationBar
     || !layoutSettings.showEditor
-    || state.content.revisionContent
-    || state.light,
+    || state.content.revisionContent,
   showStatusBar: layoutSettings.showStatusBar,
   showEditor: layoutSettings.showEditor,
   showSidePreview: layoutSettings.showSidePreview && layoutSettings.showEditor,
   showPreview: layoutSettings.showSidePreview || !layoutSettings.showEditor,
-  showSideBar: layoutSettings.showSideBar && !state.light,
-  showExplorer: layoutSettings.showExplorer && !state.light,
+  showSideBar: layoutSettings.showSideBar,
+  showExplorer: layoutSettings.showExplorer,
   layoutOverflow: false,
-  hideLocations: state.light,
+  hideLocations: false,
 }) {
   styles.innerHeight = state.layout.bodyHeight;
   if (styles.showNavigationBar) {

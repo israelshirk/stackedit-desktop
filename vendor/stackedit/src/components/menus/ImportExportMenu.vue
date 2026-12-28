@@ -33,64 +33,50 @@
     </menu-entry>
     <menu-entry @click.native="exportPdf">
       <icon-download slot="icon"></icon-download>
-      <div><div class="menu-entry__label" :class="{'menu-entry__label--warning': !isSponsor}">sponsor</div> Export as PDF</div>
+      <div>Export as PDF</div>
       <span>Produce a PDF from an HTML template.</span>
-    </menu-entry>
-    <menu-entry @click.native="exportPandoc">
-      <icon-download slot="icon"></icon-download>
-      <div><div class="menu-entry__label" :class="{'menu-entry__label--warning': !isSponsor}">sponsor</div> Export with Pandoc</div>
-      <span>Convert to PDF, Word, EPUB...</span>
     </menu-entry>
   </div>
 </template>
 
 <script>
-import { mapGetters } from 'vuex';
 import TurndownService from 'turndown/lib/turndown.browser.umd';
 import htmlSanitizer from '../../libs/htmlSanitizer';
 import MenuEntry from './common/MenuEntry';
 import Provider from '../../services/providers/common/Provider';
 import store from '../../store';
+import constants from '../../data/constants';
 import workspaceSvc from '../../services/workspaceSvc';
 import exportSvc from '../../services/exportSvc';
-import badgeSvc from '../../services/badgeSvc';
+import readTextFile from '../../services/readTextFile';
 
 const turndownService = new TurndownService(store.getters['data/computedSettings'].turndown);
-
-const readFile = file => new Promise((resolve) => {
-  if (file) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const content = e.target.result;
-      if (content.match(/\uFFFD/)) {
-        store.dispatch('notification/error', 'File is not readable.');
-      } else {
-        resolve(content);
-      }
-    };
-    reader.readAsText(file);
-  }
-});
 
 export default {
   components: {
     MenuEntry,
   },
-  computed: mapGetters(['isSponsor']),
   methods: {
     async onImportMarkdown(evt) {
       const file = evt.target.files[0];
-      const content = await readFile(file);
+      evt.target.value = ''; // Allow the same file to be picked again
+      const content = file && await readTextFile(file, constants.textMaxLength);
+      if (content === undefined) {
+        return;
+      }
       const item = await workspaceSvc.createFile({
         ...Provider.parseContent(content),
         name: file.name,
       });
       store.commit('file/setCurrentId', item.id);
-      badgeSvc.addBadge('importMarkdown');
     },
     async onImportHtml(evt) {
       const file = evt.target.files[0];
-      const content = await readFile(file);
+      evt.target.value = ''; // Allow the same file to be picked again
+      const content = file && await readTextFile(file, constants.textMaxLength);
+      if (content === undefined) {
+        return;
+      }
       const sanitizedContent = htmlSanitizer.sanitizeHtml(content)
         .replace(/&#160;/g, ' '); // Replace non-breaking spaces with classic spaces
       const item = await workspaceSvc.createFile({
@@ -98,13 +84,11 @@ export default {
         name: file.name,
       });
       store.commit('file/setCurrentId', item.id);
-      badgeSvc.addBadge('importHtml');
     },
     async exportMarkdown() {
       const currentFile = store.getters['file/current'];
       try {
         await exportSvc.exportToDisk(currentFile.id, 'md');
-        badgeSvc.addBadge('exportMarkdown');
       } catch (e) { /* Cancel */ }
     },
     async exportHtml() {
@@ -115,11 +99,6 @@ export default {
     async exportPdf() {
       try {
         await store.dispatch('modal/open', 'pdfExport');
-      } catch (e) { /* Cancel */ }
-    },
-    async exportPandoc() {
-      try {
-        await store.dispatch('modal/open', 'pandocExport');
       } catch (e) { /* Cancel */ }
     },
   },

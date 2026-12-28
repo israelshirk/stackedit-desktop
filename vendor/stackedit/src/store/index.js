@@ -49,21 +49,9 @@ const store = new Vuex.Store({
     workspace,
   },
   state: {
-    light: false,
-    offline: false,
-    lastOfflineCheck: 0,
     timeCounter: 0,
   },
   mutations: {
-    setLight: (state, value) => {
-      state.light = value;
-    },
-    setOffline: (state, value) => {
-      state.offline = value;
-    },
-    updateLastOfflineCheck: (state) => {
-      state.lastOfflineCheck = Date.now();
-    },
     updateTimeCounter: (state) => {
       state.timeCounter += 1;
     },
@@ -153,28 +141,6 @@ const store = new Vuex.Store({
         }
       });
       return result;
-    },
-    isSponsor: ({ light }, getters) => {
-      if (light) {
-        return true;
-      }
-      if (!getters['data/serverConf'].allowSponsorship) {
-        return true;
-      }
-      const sponsorToken = getters['workspace/sponsorToken'];
-      return sponsorToken ? sponsorToken.isSponsor : false;
-    },
-  },
-  actions: {
-    setOffline: ({ state, commit, dispatch }, value) => {
-      if (state.offline !== value) {
-        commit('setOffline', value);
-        if (state.offline) {
-          return Promise.reject(new Error('You are offline.'));
-        }
-        dispatch('notification/info', 'You are back online!');
-      }
-      return Promise.resolve();
     },
   },
   strict: debug,

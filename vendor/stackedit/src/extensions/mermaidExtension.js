@@ -1,10 +1,11 @@
-import 'mermaid';
 import extensionSvc from '../services/extensionSvc';
 import utils from '../services/utils';
 
 const config = {
   logLevel: 5,
   startOnLoad: false,
+  securityLevel: 'strict',
+  suppressErrorRendering: true,
   arrowMarkerAbsolute: false,
   theme: 'neutral',
   flowchart: {
@@ -39,27 +40,26 @@ const config = {
   },
 };
 
-const containerElt = document.createElement('div');
-containerElt.className = 'hidden-rendering-container';
-document.body.appendChild(containerElt);
-
-let init = () => {
-  window.mermaid.initialize(config);
-  init = () => {};
+let mermaidPromise;
+const loadMermaid = () => {
+  if (!mermaidPromise) {
+    // Loaded on first use as it is by far the largest dependency
+    mermaidPromise = import('mermaid').then(({ default: mermaid }) => {
+      mermaid.initialize(config);
+      return mermaid;
+    });
+  }
+  return mermaidPromise;
 };
 
-const render = (elt) => {
+const render = async (elt) => {
+  const source = elt.textContent;
   try {
-    init();
-    const svgId = `mermaid-svg-${utils.uid()}`;
-    window.mermaid.mermaidAPI.render(svgId, elt.textContent, () => {
-      while (elt.firstChild) {
-        elt.removeChild(elt.lastChild);
-      }
-      elt.appendChild(containerElt.querySelector(`#${svgId}`));
-    }, containerElt);
+    const mermaid = await loadMermaid();
+    const { svg } = await mermaid.render(`mermaid-svg-${utils.uid()}`, source);
+    elt.innerHTML = svg;
   } catch (e) {
-    console.error(e); // eslint-disable-line no-console
+    // Invalid diagram, most likely being typed. Keep showing the source.
   }
 };
 
@@ -68,6 +68,6 @@ extensionSvc.onGetOptions((options, properties) => {
 });
 
 extensionSvc.onSectionPreview((elt) => {
-  elt.querySelectorAll('.prism.language-mermaid')
-    .cl_each(diagramElt => render(diagramElt.parentNode));
+  const diagramElts = Array.from(elt.querySelectorAll('.prism.language-mermaid'));
+  return Promise.all(diagramElts.map(diagramElt => render(diagramElt.parentNode)));
 });

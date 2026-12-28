@@ -5,15 +5,19 @@
       <form-entry label="URL" error="url">
         <input slot="field" class="textfield" type="text" v-model.trim="url" @keydown.enter="resolve">
       </form-entry>
-      <menu-entry @click.native="openGooglePhotos(token)" v-for="token in googlePhotosTokens" :key="token.sub">
-        <icon-provider slot="icon" provider-id="googlePhotos"></icon-provider>
-        <div>Open from Google Photos</div>
-        <span>{{token.name}}</span>
-      </menu-entry>
-      <menu-entry @click.native="addGooglePhotosAccount">
-        <icon-provider slot="icon" provider-id="googlePhotos"></icon-provider>
-        <span>Add Google Photos account</span>
-      </menu-entry>
+      <input class="hidden-file" id="embed-image-file-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp" @change="onEmbed">
+      <label class="menu-entry button flex flex--row flex--align-center" for="embed-image-file-input">
+        <div class="menu-entry__icon flex flex--column flex--center">
+          <icon-file-image></icon-file-image>
+        </div>
+        <div class="flex flex--column">
+          <div>Embed a picture from this Mac</div>
+          <span>The picture is stored inside the document (max 1 MB).</span>
+        </div>
+      </label>
+      <div class="modal__info">
+        <b>Note:</b> Pictures hosted on the web are never loaded, as fetching them would reveal your activity.
+      </div>
     </div>
     <div class="modal__button-bar">
       <button class="button" @click="reject()">Cancel</button>
@@ -24,25 +28,15 @@
 
 <script>
 import modalTemplate from './common/modalTemplate';
-import MenuEntry from '../menus/common/MenuEntry';
-import googleHelper from '../../services/providers/helpers/googleHelper';
 import store from '../../store';
+import constants from '../../data/constants';
+
+const maxEmbeddedImageSize = 1024 * 1024;
 
 export default modalTemplate({
-  components: {
-    MenuEntry,
-  },
   data: () => ({
     url: '',
   }),
-  computed: {
-    googlePhotosTokens() {
-      const googleTokensBySub = store.getters['data/googleTokensBySub'];
-      return Object.values(googleTokensBySub)
-        .filter(token => token.isPhotos)
-        .sort((token1, token2) => token1.name.localeCompare(token2.name));
-    },
-  },
   methods: {
     resolve(evt) {
       evt.preventDefault(); // Fixes https://github.com/benweet/stackedit/issues/1503
@@ -59,22 +53,33 @@ export default modalTemplate({
       this.config.reject();
       callback(null);
     },
-    async addGooglePhotosAccount() {
-      try {
-        await googleHelper.addPhotosAccount();
-      } catch (e) { /* cancel */ }
-    },
-    async openGooglePhotos(token) {
-      const { callback } = this.config;
-      this.config.reject();
-      const res = await googleHelper.openPicker(token, 'img');
-      if (res[0]) {
-        store.dispatch('modal/open', {
-          type: 'googlePhoto',
-          url: res[0].url,
-          callback,
-        });
+    onEmbed(evt) {
+      const file = evt.target.files[0];
+      evt.target.value = '';
+      if (!file) {
+        return;
       }
+      if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) {
+        store.dispatch('notification/error', 'Only PNG, JPEG, GIF and WebP pictures can be embedded.');
+        return;
+      }
+      if (file.size > maxEmbeddedImageSize) {
+        store.dispatch('notification/error', 'Picture is too large to be embedded (max 1 MB).');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const { text } = store.getters['content/current'];
+        if (text.length + reader.result.length > constants.textMaxLength) {
+          store.dispatch('notification/error', 'This document is too large for another picture.');
+          return;
+        }
+        const { callback } = this.config;
+        this.config.resolve();
+        callback(reader.result);
+      };
+      reader.onerror = () => store.dispatch('notification/error', 'Picture is not readable.');
+      reader.readAsDataURL(file);
     },
   },
 });
