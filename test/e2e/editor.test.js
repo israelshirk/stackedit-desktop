@@ -71,9 +71,7 @@ describe('editor', () => {
 
   test('exports self-contained HTML', async () => {
     const file = path.join(profile, 'export.html');
-    await app.evaluate(({ session }, savePath) => {
-      session.defaultSession.once('will-download', (event, item) => item.setSavePath(savePath));
-    }, file);
+    await stubDialogs(app, { showSaveDialog: { canceled: false, filePath: file } });
     await clickMenu(app, 'File', 'Export as HTML…');
     await page.locator('.modal .button--resolve').click();
     await waitFor(() => existsSync(file) && statSync(file).size > 0, 'HTML was not written');
@@ -92,9 +90,7 @@ describe('editor', () => {
       '```mermaid', '%%{init: {"themeCSS": ".node { background: u\\\\72l(https://f.example/) }"}}%%', 'graph LR',
       `A["<img srcset='x 1x, https://g.example/a.png 2x'>"] --> B`, 'style B fill:#fff', '```', '',
       '![kept](data:image/gif;base64,R0lGODlhAQABAAAAACw=)', ''].join('\n'));
-    await app.evaluate(({ session }, savePath) => {
-      session.defaultSession.once('will-download', (event, item) => item.setSavePath(savePath));
-    }, file);
+    await stubDialogs(app, { showSaveDialog: { canceled: false, filePath: file } });
     await clickMenu(app, 'File', 'Export as HTML…');
     await page.locator('.modal .button--resolve').click();
     await waitFor(() => existsSync(file) && statSync(file).size > 0, 'HTML was not written');

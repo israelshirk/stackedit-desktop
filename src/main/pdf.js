@@ -1,8 +1,7 @@
 // Local replacement for the wkhtmltopdf server of stackedit.io.
 const { randomUUID } = require('node:crypto');
-const { writeFile } = require('node:fs/promises');
-const path = require('node:path');
 const { PRINT_SCHEME } = require('./network');
+const { saveAs } = require('./save');
 
 const PAGE_SIZES = ['A3', 'A4', 'Legal', 'Letter'];
 const DEFAULT_MARGIN = 25;
@@ -33,12 +32,6 @@ function toPrintOptions(options = {}) {
   };
 }
 
-function toFileName(name, extension) {
-  // Finder does not allow slashes and colons, a leading dot would hide the file
-  const safe = `${name || ''}`.replace(/[/:\\\x00-\x1f\x7f]+/g, ' ').trim().replace(/^\.+/, '').slice(0, 200);
-  return `${safe || 'Untitled'}.${extension}`;
-}
-
 async function renderPdf(html, options) {
   if (typeof html !== 'string' || html.length > MAX_HTML_LENGTH) throw new Error('Document can not be exported.');
   const { BrowserWindow, session } = require('electron');
@@ -65,15 +58,7 @@ async function renderPdf(html, options) {
 }
 
 async function exportPdf(parentWindow, { html, name, options }) {
-  const { app, dialog } = require('electron');
-  const pdf = await renderPdf(html, options);
-  const { canceled, filePath } = await dialog.showSaveDialog(parentWindow, {
-    defaultPath: path.join(app.getPath('documents'), toFileName(name, 'pdf')),
-    filters: [{ name: 'PDF', extensions: ['pdf'] }],
-  });
-  if (canceled || !filePath) return false;
-  await writeFile(filePath, pdf);
-  return true;
+  return saveAs(parentWindow, { name, extension: 'pdf', data: await renderPdf(html, options) });
 }
 
-module.exports = { exportPdf, renderPdf, toPrintOptions, toFileName };
+module.exports = { exportPdf, renderPdf, toPrintOptions };

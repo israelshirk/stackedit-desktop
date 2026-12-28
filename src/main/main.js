@@ -6,7 +6,8 @@ const { createAssetHandler } = require('./assets');
 const { readMarkdown, MARKDOWN_EXTENSIONS } = require('./files');
 const { buildMenu, buildContextMenu } = require('./menu');
 const { APP_ORIGIN, APP_SCHEME, PRINT_SCHEME, applySwitches, lockSession } = require('./network');
-const { exportPdf, toFileName } = require('./pdf');
+const { exportPdf } = require('./pdf');
+const { saveText } = require('./save');
 
 const FLUSH_TIMEOUT = 5000;
 const MAX_LINK_LENGTH = 1500;
@@ -55,6 +56,11 @@ ipcMain.on('app:ready', (event) => {
 ipcMain.handle('pdf:export', (event, request) => {
   if (!isAppFrame(event)) throw new Error('Unauthorized.');
   return exportPdf(mainWindow, request || {});
+});
+
+ipcMain.handle('file:save', (event, request) => {
+  if (!isAppFrame(event)) throw new Error('Unauthorized.');
+  return saveText(mainWindow, request || {});
 });
 
 // ---- Files
@@ -297,15 +303,8 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform === 'darwin') systemPreferences.setUserDefault('NSQuitAlwaysKeepsWindows', 'boolean', false);
 
     session.defaultSession.protocol.handle(APP_SCHEME, createAssetHandler(path.join(__dirname, '../../dist/renderer')));
-    session.defaultSession.on('will-download', (event, item) => {
-      if (!item.getURL().startsWith(`blob:${APP_ORIGIN}/`)) {
-        event.preventDefault();
-        return;
-      }
-      const extension = path.extname(item.getFilename()).slice(1) || 'txt';
-      const name = item.getFilename().slice(0, -(extension.length + 1));
-      item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('documents'), toFileName(name, extension)) });
-    });
+    // Exports go through save.js
+    session.defaultSession.on('will-download', event => event.preventDefault());
 
     Menu.setApplicationMenu(buildMenu({ send, importFiles, showPrivacy }));
     app.setAboutPanelOptions({

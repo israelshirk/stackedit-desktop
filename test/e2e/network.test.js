@@ -110,6 +110,6 @@ describe('network isolation', () => {
     const exposed = await page.evaluate(() => ({
       node: typeof window.require + typeof window.process, bridge: Object.keys(window.desktop).sort(),
     }));
-    assert.deepEqual(exposed, { node: 'undefinedundefined', bridge: ['exportPdf', 'onCommand', 'onFlush', 'ready'] });
+    assert.deepEqual(exposed, { node: 'undefinedundefined', bridge: ['exportPdf', 'onCommand', 'onFlush', 'ready', 'saveFile'] });
   });
 });

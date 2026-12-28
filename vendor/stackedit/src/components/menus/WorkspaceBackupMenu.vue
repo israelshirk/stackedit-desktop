@@ -17,7 +17,6 @@
 </template>
 
 <script>
-import FileSaver from 'file-saver';
 import MenuEntry from './common/MenuEntry';
 import store from '../../store';
 import backupSvc from '../../services/backupSvc';
@@ -60,12 +59,17 @@ export default {
         if (item.hash) {
           allItemsById[item.id] = item;
         }
-      }, () => {
-        const backup = JSON.stringify(allItemsById);
-        const blob = new Blob([backup], {
-          type: 'text/plain;charset=utf-8',
-        });
-        FileSaver.saveAs(blob, 'StackEdit workspace.json');
+      }, async () => {
+        try {
+          // Saved by the desktop shell, see src/main/save.js
+          await window.desktop.saveFile({
+            name: 'StackEdit workspace',
+            extension: 'json',
+            text: JSON.stringify(allItemsById),
+          });
+        } catch (err) {
+          store.dispatch('notification/error', err);
+        }
       });
     },
   },

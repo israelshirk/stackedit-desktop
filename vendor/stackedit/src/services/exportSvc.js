@@ -1,4 +1,3 @@
-import FileSaver from 'file-saver';
 import TemplateWorker from './templateWorker?worker';
 import localDbSvc from './localDbSvc';
 import markdownConversionSvc from './markdownConversionSvc';
@@ -133,10 +132,12 @@ export default {
    */
   async exportToDisk(fileId, type, template) {
     const file = store.state.file.itemsById[fileId];
-    const html = await this.applyTemplate(fileId, template);
-    const blob = new Blob([html], {
-      type: 'text/plain;charset=utf-8',
-    });
-    FileSaver.saveAs(blob, `${file.name}.${type}`);
+    const text = await this.applyTemplate(fileId, template);
+    try {
+      // Saved by the desktop shell, see src/main/save.js
+      await window.desktop.saveFile({ name: file.name, extension: type, text });
+    } catch (err) {
+      store.dispatch('notification/error', err);
+    }
   },
 };

@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { readFileSync, existsSync, statSync, writeFileSync } = require('node:fs');
+const { readFileSync, readdirSync, existsSync, mkdirSync, statSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
 const { afterEach, beforeEach, describe, test } = require('node:test');
 const { launch, quit, createProfile, removeProfile, clickMenu, stubDialogs, setText } = require('./helpers');
@@ -142,6 +142,35 @@ describe('data safety', () => {
     assert.equal(after.itemsById[after.currentId].parentId, null);
   });
 
+  test('exports write nothing before a location is chosen', async () => {
+    const downloads = path.join(profile, 'Downloads');
+    mkdirSync(downloads);
+    await app.evaluate(({ app: electronApp, dialog, session }, dir) => {
+      electronApp.setPath('downloads', dir);
+      session.defaultSession.setDownloadPath(dir);
+      global.written = [];
+      dialog.showSaveDialog = async () => {
+        await new Promise((resolve) => { setTimeout(resolve, 500); });
+        global.written.push(process.getBuiltinModule('node:fs').readdirSync(dir));
+        return { canceled: true, filePath: '' };
+      };
+    }, downloads);
+    await clickMenu(app, 'File', 'Export as Markdown…');
+    await clickMenu(app, 'File', 'Workspace Backup…');
+    await page.locator('.menu-entry', { hasText: 'Export workspace backup' }).click();
+    for (let i = 0; i < 50 && (await app.evaluate(() => global.written.length)) < 2; i += 1) await page.waitForTimeout(100);
+    assert.deepEqual(await app.evaluate(() => global.written), [[], []]);
+    // Downloads started by the page itself are refused
+    await page.evaluate(() => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob(['private']));
+      link.download = 'x.txt';
+      link.click();
+    });
+    await page.waitForTimeout(1000);
+    assert.deepEqual(readdirSync(downloads), []);
+  });
+
   test('backups can be restored, without deleted items', async () => {
     const file = path.join(profile, 'backup.json');
     await setText(page, 'Contains \uFFFD on purpose');
@@ -152,9 +181,7 @@ describe('data safety', () => {
     await page.waitForTimeout(1300);
     await page.evaluate(() => document.querySelector('.app').__vue__.$store.commit('folder/deleteItem', 'deletedfolder'));
     await typeAtEnd(' and a last word');
-    await app.evaluate(({ session }, savePath) => {
-      session.defaultSession.once('will-download', (event, item) => item.setSavePath(savePath));
-    }, file);
+    await stubDialogs(app, { showSaveDialog: { canceled: false, filePath: file } });
     await clickMenu(app, 'File', 'Workspace Backup…');
     await page.locator('.menu-entry', { hasText: 'Export workspace backup' }).click();
     for (let i = 0; i < 50 && !(existsSync(file) && statSync(file).size); i += 1) await page.waitForTimeout(100);

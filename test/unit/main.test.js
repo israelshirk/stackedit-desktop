@@ -6,7 +6,8 @@ const { test } = require('node:test');
 const { resolveAsset, headersFor } = require('../../src/main/assets');
 const { readMarkdown } = require('../../src/main/files');
 const { isLocalUrl, lockSession } = require('../../src/main/network');
-const { toFileName, toPrintOptions } = require('../../src/main/pdf');
+const { toPrintOptions } = require('../../src/main/pdf');
+const { toFileName } = require('../../src/main/save');
 
 test('only bundled and in-memory URLs are local', () => {
   for (const url of ['stackedit://app/', 'stackedit://app/assets/a.js', 'blob:stackedit://app/1', 'data:image/png;base64,AA', 'stackedit-print://document/']) {

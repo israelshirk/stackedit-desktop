@@ -32,7 +32,6 @@
     "dompurify": "3.5.2",
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
-    "file-saver": "2.0.5",
     "handlebars": "4.7.10",
     "js-yaml": "3.15.3",
     "katex": "0.19.4",
